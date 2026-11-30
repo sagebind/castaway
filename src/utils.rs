@@ -87,9 +87,11 @@ pub(crate) unsafe fn transmute_unchecked<T, U>(value: T) -> U {
         "cannot transmute_unchecked if Dst and Src have different size"
     );
 
-    let dest = ptr::read(&value as *const T as *const U);
-    mem::forget(value);
-    dest
+    // Wrap in `ManuallyDrop` before reading instead of calling
+    // `mem::forget(value)` afterwards: moving `value` into `forget` retags it,
+    // which invalidates `dest` when `T` is a `&mut` reference (Stacked Borrows).
+    let value = mem::ManuallyDrop::new(value);
+    ptr::read(&*value as *const T as *const U)
 }
 
 #[cfg(test)]
